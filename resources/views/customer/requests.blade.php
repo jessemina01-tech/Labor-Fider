@@ -1,0 +1,11 @@
+@extends('layouts.app')
+@section('title', 'My Requests')
+@section('content')
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">My job requests</h3>
+    <form method="GET"><select name="status" class="form-select" onchange="this.form.submit()"><option value="">All statuses</option>
+        @foreach(\App\Models\JobRequest::STATUSES as $s)<option value="{{ $s }}" @selected($status === $s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>@endforeach</select></form>
+</div>
+@include('customer._requests_table', ['requests' => $requests])
+<div class="mt-3">{{ $requests->links() }}</div>
+@endsection
