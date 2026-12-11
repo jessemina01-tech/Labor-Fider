@@ -17,11 +17,11 @@ class JobRequest extends Model
         'in_progress' => ['completed'],
     ];
 
-    protected $fillable = ['customer_id', 'worker_id', 'skill_id', 'description', 'location', 'preferred_date', 'status'];
+    protected $fillable = ['customer_id', 'worker_id', 'skill_id', 'description', 'location', 'preferred_date', 'status', 'worker_note', 'responded_at'];
 
     protected function casts(): array
     {
-        return ['preferred_date' => 'date'];
+        return ['preferred_date' => 'date', 'responded_at' => 'datetime'];
     }
 
     public function customer(): BelongsTo { return $this->belongsTo(User::class, 'customer_id'); }

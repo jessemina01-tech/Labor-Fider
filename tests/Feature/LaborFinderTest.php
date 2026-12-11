@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\WorkerProfile;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 /**
@@ -228,5 +229,166 @@ class LaborFinderTest extends TestCase
 
         $this->actingAs($admin)->patch("/admin/users/{$customer->id}/toggle")->assertSessionHas('success');
         $this->actingAs($customer->fresh())->get('/dashboard')->assertRedirect('/login');
+    }
+
+    // ---- Worker answer (accept / reject with reason) -----------------------------------
+    public function test_worker_must_give_a_reason_when_rejecting(): void
+    {
+        $customer = $this->user('customer');
+        $worker = $this->worker();
+        $job = $this->job($customer, $worker);
+
+        $this->actingAs($worker->user)->patch("/worker/requests/{$job->id}", ['status' => 'rejected'])
+            ->assertSessionHasErrors('worker_note');
+        $this->assertSame('pending', $job->fresh()->status);
+
+        $this->actingAs($worker->user)->patch("/worker/requests/{$job->id}", ['status' => 'rejected', 'worker_note' => 'Fully booked that week'])
+            ->assertSessionHas('success');
+        $fresh = $job->fresh();
+        $this->assertSame('rejected', $fresh->status);
+        $this->assertSame('Fully booked that week', $fresh->worker_note);
+        $this->assertNotNull($fresh->responded_at);
+
+        $this->actingAs($customer)->get('/customer/requests')->assertOk()->assertSee('Fully booked that week');
+        $this->actingAs($customer)->get("/customer/requests/{$job->id}")->assertOk()->assertSee('rejected your request');
+    }
+
+    public function test_accepted_request_with_message_is_visible_to_customer(): void
+    {
+        $customer = $this->user('customer');
+        $worker = $this->worker();
+        $job = $this->job($customer, $worker);
+
+        $this->actingAs($worker->user)->patch("/worker/requests/{$job->id}", ['status' => 'accepted', 'worker_note' => 'I can come at 9 AM.'])
+            ->assertSessionHas('success');
+
+        $this->actingAs($customer)->get('/dashboard')->assertOk()->assertSee('accepted request #'.$job->id);
+        $this->actingAs($customer)->get("/customer/requests/{$job->id}")->assertOk()
+            ->assertSee('accepted your request')->assertSee('I can come at 9 AM.')->assertSee($worker->phone);
+    }
+
+    public function test_customer_cannot_open_details_of_another_customers_request(): void
+    {
+        $job = $this->job($this->user('customer'), $this->worker());
+        $this->actingAs($this->user('customer'))->get("/customer/requests/{$job->id}")->assertForbidden();
+    }
+
+    // ---- Ratings on the worker profile ---------------------------------------------------
+    public function test_worker_profile_shows_rating_summary_and_protects_reviewer_name(): void
+    {
+        $worker = $this->worker();
+        $reviewer = $this->user('customer', ['name' => 'Jesse Andrew Mina']);
+        foreach ([5, 4] as $rating) {
+            $job = $this->job($reviewer, $worker, 'completed');
+            Review::create(['job_request_id' => $job->id, 'customer_id' => $reviewer->id, 'worker_id' => $worker->id, 'rating' => $rating, 'comment' => "Rated {$rating} stars"]);
+        }
+
+        $this->actingAs($this->user('customer'))->get("/workers/{$worker->id}")
+            ->assertOk()
+            ->assertSee('4.5')                    // average
+            ->assertSee('2 reviews')              // count
+            ->assertSee('Rated 5 stars')
+            ->assertSee('Jesse M.')               // shortened name in public reviews
+            ->assertDontSee('Jesse Andrew Mina');
+    }
+
+    // ---- Profile pictures ------------------------------------------------------------------
+    public function test_user_can_upload_replace_and_remove_a_profile_photo(): void
+    {
+        if (! extension_loaded('gd')) {
+            $this->markTestSkipped('The PHP gd extension is not enabled.');
+        }
+        $user = $this->user('customer');
+
+        $this->actingAs($user)->post('/account/photo', ['photo' => UploadedFile::fake()->image('me.jpg', 900, 600)])
+            ->assertSessionHas('success');
+        $this->assertDatabaseHas('user_photos', ['user_id' => $user->id]);
+        $this->assertNotNull($user->fresh()->photo_updated_at);
+
+        $res = $this->actingAs($user)->get('/photos/'.$user->id)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        [$w, $h] = getimagesizefromstring($res->getContent());
+        $this->assertSame([400, 400], [$w, $h]);           // always normalised to a square
+
+        $this->actingAs($user)->post('/account/photo', ['photo' => UploadedFile::fake()->image('new.png', 500, 500)])->assertSessionHas('success');
+        $this->assertSame(1, \App\Models\UserPhoto::count());   // replaced, not duplicated
+
+        $this->actingAs($user)->delete('/account/photo')->assertSessionHas('success');
+        $this->assertDatabaseMissing('user_photos', ['user_id' => $user->id]);
+        $this->assertNull($user->fresh()->photo_updated_at);
+        $this->actingAs($user)->get('/photos/'.$user->id)->assertNotFound();
+    }
+
+    public function test_non_images_and_tiny_images_are_rejected(): void
+    {
+        $user = $this->user('worker');
+        $this->actingAs($user)->post('/account/photo', ['photo' => UploadedFile::fake()->create('cv.pdf', 50, 'application/pdf')])->assertSessionHasErrors('photo');
+        if (extension_loaded('gd')) {
+            $this->actingAs($user)->post('/account/photo', ['photo' => UploadedFile::fake()->image('tiny.jpg', 50, 50)])->assertSessionHasErrors('photo');
+        }
+        $this->assertDatabaseCount('user_photos', 0);
+    }
+
+    public function test_user_can_change_password_only_with_the_current_one(): void
+    {
+        $user = $this->user('customer');
+        $this->actingAs($user)->put('/account/password', ['current_password' => 'wrong', 'password' => 'newsecret1', 'password_confirmation' => 'newsecret1'])
+            ->assertSessionHasErrors('current_password');
+        $this->actingAs($user)->put('/account/password', ['current_password' => 'password', 'password' => 'newsecret1', 'password_confirmation' => 'newsecret1'])
+            ->assertSessionHas('success');
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('newsecret1', $user->fresh()->password));
+    }
+
+    // ---- Profile pages show the full account details -------------------------------------------
+    public function test_profile_pages_show_full_account_details(): void
+    {
+        $worker = $this->worker('Calauan');
+        $worker->update(['address' => 'Calauan Laguna', 'description' => 'Experienced carpenter']);
+
+        $this->actingAs($worker->user)->get('/worker/profile')->assertOk()
+            ->assertSee($worker->user->name)->assertSee($worker->user->email)
+            ->assertSee('09171234567')->assertSee('Calauan Laguna')->assertSee('Experienced carpenter')
+            ->assertSee('Profile strength');
+        $this->actingAs($worker->user)->get('/worker/profile/edit')->assertOk();
+
+        $customer = $this->user('customer');
+        $this->actingAs($customer)->get('/customer/profile')->assertOk()
+            ->assertSee($customer->email)->assertSee('Requests sent');
+        $this->actingAs($customer)->get('/worker/profile')->assertForbidden();
+    }
+
+    // ---- English / Tagalog -------------------------------------------------------------------
+    public function test_language_button_switches_between_english_and_tagalog(): void
+    {
+        $this->get('/')->assertOk()->assertSee('Find a skilled worker near you')->assertSee('Tagalog');
+
+        $this->get('/lang/tl')->assertRedirect();
+        $this->withSession(['locale' => 'tl'])->get('/')->assertOk()
+            ->assertSee('Maghanap ng bihasang manggagawa malapit sa iyo')
+            ->assertDontSee('Find a skilled worker near you');
+
+        $this->withSession(['locale' => 'en'])->get('/')->assertSee('Find a skilled worker near you');
+        $this->get('/lang/fr')->assertNotFound();           // only English and Tagalog exist
+    }
+
+    public function test_the_choice_is_remembered_by_a_cookie_and_validation_follows_it(): void
+    {
+        $this->get('/lang/tl')->assertCookie('locale');
+        $this->withSession(['locale' => 'tl'])->post('/login', [])
+            ->assertSessionHasErrors(['email' => 'Kailangan ang email.']);   // Laravel's own message, in Tagalog
+    }
+
+    public function test_every_text_used_in_the_views_has_a_tagalog_translation(): void
+    {
+        $tl = json_decode(file_get_contents(lang_path('tl.json')), true);
+        $missing = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('views'))) as $file) {
+            if (! str_ends_with($file->getFilename(), '.blade.php')) continue;
+            preg_match_all("/__\\(\\s*'((?:[^'\\\\]|\\\\.)*)'/", file_get_contents($file->getPathname()), $m);
+            foreach ($m[1] as $key) {
+                $key = str_replace("\\'", "'", $key);
+                if (! isset($tl[$key]) && ! str_contains($key, '@')) $missing[$key] = true;
+            }
+        }
+        $this->assertSame([], array_keys($missing), 'Add these texts to lang/tl.json');
     }
 }

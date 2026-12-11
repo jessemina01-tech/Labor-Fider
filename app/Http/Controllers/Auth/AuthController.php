@@ -25,7 +25,7 @@ class AuthController extends Controller
 
         // is_active => deactivated accounts cannot sign in.
         if (! Auth::attempt($credentials + ['is_active' => true], $request->boolean('remember'))) {
-            return back()->withErrors(['email' => 'Invalid credentials, or the account is deactivated.'])->onlyInput('email');
+            return back()->withErrors(['email' => __('Invalid credentials, or the account is deactivated.')])->onlyInput('email');
         }
 
         $request->session()->regenerate();
@@ -71,7 +71,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
         DbContext::set($user);
 
-        return redirect()->route('dashboard')->with('success', 'Welcome to Labor-Finder!');
+        return redirect()->route('dashboard')->with('success', __('Welcome to Labor-Finder!'));
     }
 
     public function logout(Request $request): RedirectResponse

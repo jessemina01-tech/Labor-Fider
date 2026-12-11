@@ -70,4 +70,12 @@ class WorkerProfile extends Model
     {
         return $min ? $q->whereRaw('public.worker_avg_rating(worker_profiles.id) >= ?', [(float) $min]) : $q;
     }
+
+    /** How many 5, 4, 3, 2 and 1 star reviews: [5 => n, 4 => n, ...] (zeros included). */
+    public function ratingDistribution(): array
+    {
+        $counts = $this->reviews()->selectRaw('rating, count(*) as total')->groupBy('rating')->pluck('total', 'rating');
+
+        return collect([5, 4, 3, 2, 1])->mapWithKeys(fn ($star) => [$star => (int) ($counts[$star] ?? 0)])->all();
+    }
 }

@@ -11,6 +11,39 @@ use Illuminate\Http\Request;
 /** A worker creates / updates their OWN profile, skills, location and availability. */
 class ProfileController extends Controller
 {
+    /** LinkedIn-style view of the worker's whole profile (everything the worker entered). */
+    public function show(Request $request)
+    {
+        $user = $request->user();
+        $profile = $user->workerProfile;
+        if (! $profile) {
+            return redirect()->route('worker.profile.edit')->with('error', __('Please complete your worker profile first.'));
+        }
+        $profile->load('skills');
+
+        // Profile strength: what is still missing?
+        $checks = [
+            'Profile photo' => $user->hasPhoto(),
+            'Phone number' => filled($profile->phone),
+            'Address' => filled($profile->address),
+            'About / description' => filled($profile->description),
+            'At least one skill' => $profile->skills->isNotEmpty(),
+            'Years of experience' => (int) $profile->experience > 0,
+        ];
+
+        return view('worker.profile-show', [
+            'user' => $user,
+            'profile' => $profile,
+            'checks' => $checks,
+            'strength' => (int) round(count(array_filter($checks)) / count($checks) * 100),
+            'avg' => $profile->reviews()->avg('rating'),
+            'reviewCount' => $profile->reviews()->count(),
+            'completed' => $profile->jobRequests()->where('status', 'completed')->count(),
+            'pending' => $profile->jobRequests()->where('status', 'pending')->count(),
+            'latestReviews' => $profile->reviews()->with('customer')->latest()->limit(3)->get(),
+        ]);
+    }
+
     public function edit(Request $request)
     {
         $profile = $request->user()->workerProfile ?? new WorkerProfile(['availability' => 'available', 'experience' => 0]);
@@ -33,6 +66,6 @@ class ProfileController extends Controller
 
         WorkerProfileService::save($profile, $data);
 
-        return redirect()->route('worker.profile.edit')->with('success', 'Profile updated.');
+        return redirect()->route('worker.profile.show')->with('success', __('Profile updated.'));
     }
 }

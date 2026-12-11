@@ -42,7 +42,9 @@ class WorkerDirectoryController extends Controller
 
         return view('workers.show', [
             'worker' => $worker,
-            'reviews' => $worker->reviews()->with('customer')->latest()->paginate(5),
+            'distribution' => $worker->ratingDistribution(),
+            // Only the reviewer (name shortened in the view) and the comment are public.
+            'reviews' => $worker->reviews()->with('customer')->latest()->paginate(6),
         ]);
     }
 }

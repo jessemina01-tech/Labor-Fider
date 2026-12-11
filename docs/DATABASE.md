@@ -8,6 +8,7 @@ RLS live in `database/sql/*.sql` and are executed by migration `…_000008_creat
 ```mermaid
 erDiagram
     users ||--o| worker_profiles : "has one (CASCADE)"
+    users ||--o| user_photos : "has one (CASCADE)"
     users ||--o{ job_requests : "requests as customer (RESTRICT)"
     users ||--o{ reviews : "writes (RESTRICT)"
     worker_profiles ||--o{ job_requests : "receives (RESTRICT)"
@@ -36,6 +37,12 @@ erDiagram
         text description
         smallint experience "CHECK 0..70"
         varchar availability "CHECK available/busy/unavailable"
+    }
+    user_photos {
+        bigint user_id PK,FK
+        varchar mime
+        text data "base64 400x400 JPEG, CHECK size"
+        int size_bytes
     }
     skills {
         bigint id PK
@@ -235,3 +242,27 @@ Use a `pg_dump` client with a major version ≥ the Supabase server's.
   php artisan migrate:status --database=pgsql_admin
   php artisan tinker --execute="dump(DB::select('select current_user, current_database()'))"
   ```
+
+## 10. Profile pictures (identification and safety)
+
+Every user (customer, worker, admin) can upload a profile photo so customers and workers can recognise each other.
+
+* **Storage:** table `user_photos` (one-to-one with `users`, `user_id` is the primary key, `ON DELETE CASCADE`). The image is stored as
+  base64 text of a 400 × 400 JPEG (≈ 30–60 KB) with `CHECK (char_length(data) <= 400000)`. It lives in its own table so ordinary `users`
+  queries never load image data; `users.photo_updated_at` is the tiny "has a photo / which version" marker used for cache busting.
+  Because it is inside the database it is included in `pg_dump` backups and works on every device that uses the same Supabase project.
+  *(Trade-off: for a very large site, object storage such as Supabase Storage would be the better choice.)*
+* **Processing (`App\Support\AvatarProcessor`):** every upload is validated (JPG/PNG/WebP, ≥ 200 × 200 px, ≤ 8 MB) and then **re-encoded** to a
+  new JPEG. This blocks files that only pretend to be images and removes EXIF metadata such as GPS location.
+* **Who can see a photo – enforced by Row-Level Security** (`database/sql/004_user_photos.sql`), not only by the app:
+
+| Viewer | Can read photo of |
+|---|---|
+| any signed-in user | every **worker** (customers must know who is coming) |
+| a worker | a **customer** only if that customer sent the worker a job request |
+| a customer | their own photo, and workers' photos – **never other customers'** |
+| admin | everyone |
+| visitor not signed in | nobody |
+
+Only the owner (or an admin) can insert, replace or delete a photo. `labor_readonly` has no access to the table. Verified with `SET ROLE labor_app`
+for every combination above. Public reviews show a shortened name ("Jesse M.") and initials only, never the reviewer's photo.

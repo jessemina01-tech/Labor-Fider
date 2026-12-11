@@ -23,6 +23,6 @@ class ReviewController extends Controller
     {
         $review->delete();
 
-        return back()->with('success', 'Review removed.');
+        return back()->with('success', __('Review removed.'));
     }
 }

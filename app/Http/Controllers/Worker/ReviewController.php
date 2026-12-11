@@ -10,12 +10,13 @@ class ReviewController extends Controller
     public function index(Request $request)
     {
         $profile = $request->user()->workerProfile;
-        abort_unless($profile, 404, 'Create your worker profile first.');
+        abort_unless($profile, 404, __('Create your worker profile first.'));
 
         return view('worker.reviews', [
             'reviews' => $profile->reviews()->with(['customer', 'jobRequest.skill'])->latest()->paginate(10),
             'avg' => $profile->reviews()->avg('rating'),
             'count' => $profile->reviews()->count(),
+            'distribution' => $profile->ratingDistribution(),
         ]);
     }
 }

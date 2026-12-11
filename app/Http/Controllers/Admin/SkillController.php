@@ -21,7 +21,7 @@ class SkillController extends Controller
     {
         Skill::create($this->validated($request));
 
-        return redirect()->route('admin.skills.index')->with('success', 'Skill created.');
+        return redirect()->route('admin.skills.index')->with('success', __('Skill created.'));
     }
 
     public function edit(Skill $skill) { return view('admin.skills.form', compact('skill')); }
@@ -30,7 +30,7 @@ class SkillController extends Controller
     {
         $skill->update($this->validated($request, $skill));
 
-        return redirect()->route('admin.skills.index')->with('success', 'Skill updated.');
+        return redirect()->route('admin.skills.index')->with('success', __('Skill updated.'));
     }
 
     public function destroy(Skill $skill)
@@ -38,7 +38,7 @@ class SkillController extends Controller
         // worker_skills rows cascade; job_requests.skill_id becomes NULL (ON DELETE SET NULL).
         $skill->delete();
 
-        return redirect()->route('admin.skills.index')->with('success', 'Skill deleted.');
+        return redirect()->route('admin.skills.index')->with('success', __('Skill deleted.'));
     }
 
     private function validated(Request $request, ?Skill $skill = null): array

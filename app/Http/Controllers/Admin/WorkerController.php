@@ -36,7 +36,7 @@ class WorkerController extends Controller
     {
         WorkerProfileService::save($worker, $request->validate(WorkerProfileService::rules()));
 
-        return redirect()->route('admin.workers.index')->with('success', 'Worker profile updated.');
+        return redirect()->route('admin.workers.index')->with('success', __('Worker profile updated.'));
     }
 
     public function destroy(WorkerProfile $worker)
@@ -45,11 +45,11 @@ class WorkerController extends Controller
             $worker->delete();
         } catch (QueryException $e) {
             if (($e->errorInfo[0] ?? '') === '23503') {
-                return back()->with('error', 'This worker has job history and cannot be deleted. Deactivate the account instead.');
+                return back()->with('error', __('This worker has job history and cannot be deleted. Deactivate the account instead.'));
             }
             throw $e;
         }
 
-        return redirect()->route('admin.workers.index')->with('success', 'Worker profile deleted.');
+        return redirect()->route('admin.workers.index')->with('success', __('Worker profile deleted.'));
     }
 }

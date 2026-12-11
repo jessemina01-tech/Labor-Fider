@@ -39,6 +39,11 @@ class DashboardController extends Controller
             'workers' => WorkerProfile::with(['user', 'skills'])->withRatings()
                 ->where('availability', 'available')->orderByDesc('reviews_avg_rating')->limit(6)->get(),
             'requests' => $user->jobRequests()->with(['worker.user', 'skill', 'review'])->latest()->limit(10)->get(),
+            // Workers' answers from the last 7 days (accepted / rejected)
+            'updates' => $user->jobRequests()->with(['worker.user', 'skill'])
+                ->whereIn('status', ['accepted', 'rejected'])
+                ->where('responded_at', '>=', now()->subDays(7))
+                ->latest('responded_at')->get(),
         ]);
     }
 
@@ -46,7 +51,7 @@ class DashboardController extends Controller
     {
         $profile = $user->workerProfile;
         if (! $profile) {
-            return redirect()->route('worker.profile.edit')->with('error', 'Please complete your worker profile first.');
+            return redirect()->route('worker.profile.edit')->with('error', __('Please complete your worker profile first.'));
         }
 
         $mine = $profile->jobRequests();

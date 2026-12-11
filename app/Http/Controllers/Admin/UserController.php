@@ -42,7 +42,7 @@ class UserController extends Controller
         ]);
 
         if ($user->id === $request->user()->id && ($data['role'] !== User::ROLE_ADMIN || ! $data['is_active'])) {
-            return back()->withInput()->with('error', 'You cannot demote or deactivate your own account.');
+            return back()->withInput()->with('error', __('You cannot demote or deactivate your own account.'));
         }
         if (empty($data['password'])) {
             unset($data['password']);   // keep the current password
@@ -56,34 +56,34 @@ class UserController extends Controller
             }
         });
 
-        return redirect()->route('admin.users.index')->with('success', 'User updated.');
+        return redirect()->route('admin.users.index')->with('success', __('User updated.'));
     }
 
     public function toggle(Request $request, User $user)
     {
         if ($user->id === $request->user()->id) {
-            return back()->with('error', 'You cannot deactivate your own account.');
+            return back()->with('error', __('You cannot deactivate your own account.'));
         }
         $user->update(['is_active' => ! $user->is_active]);
 
-        return back()->with('success', $user->name.($user->is_active ? ' activated.' : ' deactivated.'));
+        return back()->with('success', __($user->is_active ? ':name activated.' : ':name deactivated.', ['name' => $user->name]));
     }
 
     public function destroy(Request $request, User $user)
     {
         if ($user->id === $request->user()->id) {
-            return back()->with('error', 'You cannot delete your own account.');
+            return back()->with('error', __('You cannot delete your own account.'));
         }
         try {
             $user->delete();
         } catch (QueryException $e) {
             // 23503 = foreign_key_violation (ON DELETE RESTRICT on job_requests / reviews)
             if (($e->errorInfo[0] ?? '') === '23503') {
-                return back()->with('error', 'This user has job history and cannot be deleted. Deactivate the account instead.');
+                return back()->with('error', __('This user has job history and cannot be deleted. Deactivate the account instead.'));
             }
             throw $e;
         }
 
-        return redirect()->route('admin.users.index')->with('success', 'User deleted.');
+        return redirect()->route('admin.users.index')->with('success', __('User deleted.'));
     }
 }

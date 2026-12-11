@@ -23,6 +23,14 @@ class JobRequestController extends Controller
         ]);
     }
 
+    /** Full details of one request, including the worker's answer. */
+    public function show(Request $request, JobRequest $jobRequest)
+    {
+        abort_unless((int) $jobRequest->customer_id === (int) $request->user()->id, 403);
+
+        return view('customer.request-show', ['job' => $jobRequest->load(['worker.user', 'skill', 'review'])]);
+    }
+
     public function create(Request $request)
     {
         $worker = WorkerProfile::with(['user', 'skills'])->findOrFail($request->query('worker'));
@@ -44,15 +52,15 @@ class JobRequestController extends Controller
 
         // Business rules (edge cases): worker must be active, reachable and actually offer the skill.
         if (! $worker->user->is_active || $worker->availability === 'unavailable') {
-            return back()->withInput()->with('error', 'This worker is not accepting requests right now.');
+            return back()->withInput()->with('error', __('This worker is not accepting requests right now.'));
         }
         if (! $worker->skills()->where('skills.id', $data['skill_id'])->exists()) {
-            return back()->withInput()->withErrors(['skill_id' => 'This worker does not offer the selected service.']);
+            return back()->withInput()->withErrors(['skill_id' => __('This worker does not offer the selected service.')]);
         }
 
         JobRequest::create($data + ['customer_id' => $request->user()->id, 'status' => 'pending']);
 
-        return redirect()->route('customer.requests.index')->with('success', 'Job request sent to '.$worker->user->name.'.');
+        return redirect()->route('customer.requests.index')->with('success', __('Job request sent to :name.', ['name' => $worker->user->name]));
     }
 
     public function cancel(Request $request, JobRequest $jobRequest)
@@ -69,7 +77,7 @@ class JobRequestController extends Controller
         });
 
         return $cancelled
-            ? back()->with('success', 'Job request cancelled.')
-            : back()->with('error', 'Only pending requests can be cancelled.');
+            ? back()->with('success', __('Job request cancelled.'))
+            : back()->with('error', __('Only pending requests can be cancelled.'));
     }
 }

@@ -44,11 +44,11 @@ class ReviewController extends Controller
         } catch (QueryException $e) {
             // 23505 = unique violation (double submit race), P0001 = trigger rule
             $state = $e->errorInfo[0] ?? '';
-            $msg = $state === '23505' ? 'You have already reviewed this job.' : 'The review could not be saved.';
+            $msg = $state === '23505' ? __('You have already reviewed this job.') : __('The review could not be saved.');
             return redirect()->route('customer.requests.index')->with('error', $msg);
         }
 
-        return redirect()->route('customer.requests.index')->with('success', 'Thank you! Your review was submitted.');
+        return redirect()->route('customer.requests.index')->with('success', __('Thank you! Your review was submitted.'));
     }
 
     private function authorizeReview(Request $request, JobRequest $job): void
@@ -58,8 +58,8 @@ class ReviewController extends Controller
 
     private function reviewProblem(JobRequest $job): ?string
     {
-        if ($job->status !== 'completed') return 'You can only review completed jobs.';
-        if ($job->review()->exists()) return 'You have already reviewed this job.';
+        if ($job->status !== 'completed') return __('You can only review completed jobs.');
+        if ($job->review()->exists()) return __('You have already reviewed this job.');
         return null;
     }
 }

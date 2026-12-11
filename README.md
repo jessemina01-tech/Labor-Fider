@@ -26,10 +26,25 @@ Laravel 13 (PHP ≥ 8.3) · PostgreSQL via Supabase · Eloquent ORM · Blade + B
 | Role | Capabilities |
 |---|---|
 | **Admin** | Dashboard (users, workers, customers, requests, completed jobs); manage users (edit, activate/deactivate, delete); manage worker profiles; CRUD skills; view/override job requests; moderate reviews |
-| **Customer** | Register/login; browse & filter workers (name, skill, location, availability, min rating); view profiles & ratings; submit job requests; see history; cancel *pending* requests; review completed jobs |
+| **Customer** | Register/login; browse & filter workers (name, skill, location, availability, min rating); view worker photo, profile, rating breakdown and reviews; submit job requests; see history; cancel *pending* requests; review completed jobs |
+| **Everyone** | "My account": profile photo (identification/safety), change name and password |
 | **Worker** | Register/login; edit profile, skills, location, availability; see incoming requests; accept/reject; move accepted jobs to *in progress* → *completed*; see reviews |
 
 Status workflow: `pending → accepted | rejected`, `accepted → in_progress → completed`, customer may `pending → cancelled`. Invalid transitions are refused (row-locked in a transaction).
+
+## Languages: English and Tagalog
+
+A button at the top of every page (**English | Tagalog**) switches the whole system. The choice is kept in the session and a cookie, so it
+survives logout/login. How it works (standard Laravel localization):
+
+* texts in views and controllers are written as `__('English text')`; the Tagalog versions are in `lang/tl.json`;
+* Laravel's own messages (validation, pagination) are in `lang/tl/validation.php` and `lang/tl/pagination.php`;
+* fixed database values such as the status `in_progress` are shown through `App\Support\Labels`, so the database keeps English codes;
+* dates use the chosen language (`translatedFormat`), and the default skills (Plumber, Electrician, …) are translated; skills an administrator adds are shown as typed;
+* `SetLocale` middleware + `GET /lang/{en|tl}` do the switching.
+
+**Adding a text:** write `__('My new text')` in the view, then add `"My new text": "Tagalog version"` to `lang/tl.json`.
+The test `test_every_text_used_in_the_views_has_a_tagalog_translation` fails if a text was forgotten.
 
 ## 4. Laravel MVC architecture
 
@@ -53,7 +68,7 @@ Validation is server-side on every write (`$request->validate`), mass assignment
 
 ## 5. Installation
 
-Requirements: PHP ≥ 8.3 with the **`pdo_pgsql`** extension enabled, Composer, a Supabase project, `psql`/`pg_dump` (for the scripts; on Windows use Git Bash or WSL).
+Requirements: PHP ≥ 8.3 with the **`pdo_pgsql`**, **`gd`** (profile photos) and `exif` extensions enabled and `upload_max_filesize = 10M` / `post_max_size = 12M` in `php.ini`, Composer, a Supabase project, `psql`/`pg_dump` (for the scripts; on Windows use Git Bash or WSL).
 
 ```bash
 # 1. fresh Laravel 13 app

@@ -25,13 +25,13 @@ class JobRequestController extends Controller
         $data = $request->validate(['status' => ['required', Rule::in(JobRequest::STATUSES)]]);
         $jobRequest->update($data);
 
-        return back()->with('success', 'Status updated.');
+        return back()->with('success', __('Status updated.'));
     }
 
     public function destroy(JobRequest $jobRequest)
     {
         $jobRequest->delete();   // its review (if any) cascades
 
-        return back()->with('success', 'Job request deleted.');
+        return back()->with('success', __('Job request deleted.'));
     }
 }
