@@ -8,7 +8,7 @@
 set -euo pipefail
 : "${BACKUP_DB_URL:?}" "${RESTORE_DB_URL:?}"
 
-TABLES="users worker_profiles skills worker_skills job_requests reviews user_photos"
+TABLES="users worker_profiles skills worker_skills job_requests reviews user_photos personal_access_tokens"
 fail=0
 
 q() { psql "$1" -tAc "$2"; }

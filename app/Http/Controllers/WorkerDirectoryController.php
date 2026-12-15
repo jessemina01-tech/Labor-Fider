@@ -26,7 +26,7 @@ class WorkerDirectoryController extends Controller
             ->inLocation($filters['location'] ?? null)
             ->withAvailability($filters['availability'] ?? null)
             ->minRating($filters['min_rating'] ?? null)
-            ->orderByDesc('reviews_avg_rating')
+            ->orderByRaw('reviews_avg_rating DESC NULLS LAST')
             ->paginate(9)->withQueryString();
 
         return view('workers.index', [

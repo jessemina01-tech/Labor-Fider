@@ -37,7 +37,7 @@ class DashboardController extends Controller
     {
         return view('dashboard.customer', [
             'workers' => WorkerProfile::with(['user', 'skills'])->withRatings()
-                ->where('availability', 'available')->orderByDesc('reviews_avg_rating')->limit(6)->get(),
+                ->where('availability', 'available')->orderByRaw('reviews_avg_rating DESC NULLS LAST')->limit(6)->get(),
             'requests' => $user->jobRequests()->with(['worker.user', 'skill', 'review'])->latest()->limit(10)->get(),
             // Workers' answers from the last 7 days (accepted / rejected)
             'updates' => $user->jobRequests()->with(['worker.user', 'skill'])

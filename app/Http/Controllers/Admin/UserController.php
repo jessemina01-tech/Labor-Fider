@@ -65,6 +65,9 @@ class UserController extends Controller
             return back()->with('error', __('You cannot deactivate your own account.'));
         }
         $user->update(['is_active' => ! $user->is_active]);
+        if (! $user->is_active) {
+            $user->tokens()->delete();   // a deactivated user's API tokens stop working at once
+        }
 
         return back()->with('success', __($user->is_active ? ':name activated.' : ':name deactivated.', ['name' => $user->name]));
     }
@@ -76,6 +79,7 @@ class UserController extends Controller
         }
         try {
             $user->delete();
+            $user->tokens()->delete();   // no orphan API tokens
         } catch (QueryException $e) {
             // 23503 = foreign_key_violation (ON DELETE RESTRICT on job_requests / reviews)
             if (($e->errorInfo[0] ?? '') === '23503') {

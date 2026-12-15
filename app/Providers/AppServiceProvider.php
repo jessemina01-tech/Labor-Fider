@@ -32,5 +32,14 @@ class AppServiceProvider extends ServiceProvider
                 DbContext::set($event->user);
             }
         });
+
+        // API: Sanctum fires this event when a Bearer token is accepted, before it records
+        // last_used_at. Setting the context here lets Row-Level Security allow that update.
+        Event::listen(\Laravel\Sanctum\Events\TokenAuthenticated::class, function ($event) {
+            $owner = $event->token->tokenable ?? null;
+            if ($owner instanceof User) {
+                DbContext::set($owner);
+            }
+        });
     }
 }

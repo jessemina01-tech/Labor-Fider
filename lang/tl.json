@@ -343,5 +343,7 @@
   "Page Expired": "Nag-expire na ang Pahina",
   "Too Many Requests": "Masyadong Maraming Kahilingan",
   "Server Error": "Error sa Server",
-  "Service Unavailable": "Hindi Available ang Serbisyo"
+  "Service Unavailable": "Hindi Available ang Serbisyo",
+  "Logged out.": "Naka-logout ka na.",
+  "This token is not allowed to do that.": "Hindi pinapayagan ng token na ito ang gawaing iyon."
 }

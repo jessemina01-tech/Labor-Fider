@@ -32,6 +32,13 @@ Laravel 13 (PHP ≥ 8.3) · PostgreSQL via Supabase · Eloquent ORM · Blade + B
 
 Status workflow: `pending → accepted | rejected`, `accepted → in_progress → completed`, customer may `pending → cancelled`. Invalid transitions are refused (row-locked in a transaction).
 
+## REST API (Laravel Sanctum)
+
+The system also offers a JSON API protected by Sanctum Bearer tokens: log in at `POST /api/login`, then send `Authorization: Bearer <token>`.
+Tokens expire after 7 days, carry only the abilities of the user's role, and the database applies the same Row-Level Security as on the website.
+Endpoint list, token rules and PowerShell examples: **[docs/API.md](docs/API.md)**. Needs `composer require laravel/sanctum` and the migration
+`2026_12_14_000001_create_personal_access_tokens_table` (run with `--database=pgsql_admin`).
+
 ## Languages: English and Tagalog
 
 A button at the top of every page (**English | Tagalog**) switches the whole system. The choice is kept in the session and a cookie, so it
