@@ -29,8 +29,8 @@
             @forelse($reviews as $r)
                 <li class="list-group-item">
                     <div class="d-flex gap-3">
-                        {{-- initials only: customers' photos are private --}}
-                        @include('partials.avatar', ['user' => $r->customer, 'size' => 40, 'photo' => false])
+                        @include('partials.avatar', ['user' => $r->customer, 'size' => 40, 'photo' => false, 'avatarLabel' => $r->customer->shortName()])
+                        
                         <div class="flex-grow-1">
                             <div class="d-flex justify-content-between flex-wrap">
                                 <strong>{{ $r->customer->shortName() }}</strong>

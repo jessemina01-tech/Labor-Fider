@@ -78,11 +78,11 @@ class UserController extends Controller
             return back()->with('error', __('You cannot delete your own account.'));
         }
         try {
-            $user->delete();
+            DB::transaction(fn () => $user->delete());
             $user->tokens()->delete();   // no orphan API tokens
         } catch (QueryException $e) {
             // 23503 = foreign_key_violation (ON DELETE RESTRICT on job_requests / reviews)
-            if (($e->errorInfo[0] ?? '') === '23503') {
+            if (in_array($e->errorInfo[0] ?? '', ['23001', '23503'], true)) {
                 return back()->with('error', __('This user has job history and cannot be deleted. Deactivate the account instead.'));
             }
             throw $e;
